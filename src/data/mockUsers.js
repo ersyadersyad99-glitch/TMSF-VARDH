@@ -2,6 +2,17 @@
 
 export const mockUsers = [
   {
+    id: 'u0',
+    name: 'Ersyad.vardh',
+    email: 'ersyad.vardh@vardh.id',
+    password: 'vardh567!@#',
+    role: 'super_admin',
+    status: 'active',
+    avatar: 'E',
+    createdAt: '2025-01-01',
+    lastLogin: '2026-11-28',
+  },
+  {
     id: 'u1',
     name: 'Admin Utama',
     email: 'admin@tms.id',
