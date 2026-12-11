@@ -108,8 +108,12 @@ export default function OrderNew() {
   const navigate = useNavigate();
   const { addOrder } = useOrderStore();
   const { addInvoice } = useInvoiceStore();
-  const { clients } = useClientStore();
+  const { clients, fetchFromApi: fetchClients } = useClientStore();
   const { addToast } = useToastStore();
+
+  React.useEffect(() => {
+    fetchClients();
+  }, []);
 
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
@@ -208,7 +212,7 @@ export default function OrderNew() {
   const canProceed2 = form.originProvince && form.originCity && form.drops.length > 0
     && form.drops.every(d => d.province && d.city);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
 
@@ -263,14 +267,15 @@ export default function OrderNew() {
         notes: form.notes,
       };
 
-      addOrder(order);
+      const savedOrder = await addOrder(order);
+      const createdOrderId = savedOrder?.id || id;
 
       if (isTop) {
-        addToast(`DO ${id} (${formatRupiah(calculatedTotal)}) dengan Tipe Pembayaran ${form.paymentType} berhasil dibuat! Invoice akan terbit setelah Delivered & POD lengkap.`, 'success');
+        addToast(`DO ${createdOrderId} (${formatRupiah(calculatedTotal)}) dengan Tipe Pembayaran ${form.paymentType} berhasil dibuat! Invoice akan terbit setelah Delivered & POD lengkap.`, 'success');
       } else {
-        addInvoice({
-          id: `INV-DP-${id}`,
-          orderId: id,
+        await addInvoice({
+          id: `INV-DP-${createdOrderId}`,
+          orderId: createdOrderId,
           clientName: form.clientName,
           type: 'dp',
           amount: dp,
@@ -278,7 +283,7 @@ export default function OrderNew() {
           dueDate: new Date(new Date(form.date).getTime() + 2 * 86400000).toISOString().split('T')[0],
           status: 'unpaid',
         });
-        addToast(`DO ${id} (${formatRupiah(calculatedTotal)}) dengan Pembayaran DP 70% : 30% berhasil dibuat!`, 'success');
+        addToast(`DO ${createdOrderId} (${formatRupiah(calculatedTotal)}) dengan Pembayaran DP 70% : 30% berhasil dibuat!`, 'success');
       }
       navigate('/transport/orders');
     } finally {

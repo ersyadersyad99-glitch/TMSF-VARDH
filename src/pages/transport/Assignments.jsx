@@ -31,7 +31,7 @@ export default function Assignments() {
     o => ['menunggu_dp', 'aktif'].includes(o.status) && (!o.driverId || o.driverId === '' || o.driverId === 'null')
   );
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (isSubmitting || !selectedOrder) return;
     const vName = vendorName.trim();
     const dName = driverName.trim();
@@ -47,7 +47,7 @@ export default function Assignments() {
       const driverId = `d-${Date.now()}`;
       const fleetId = `f-${Date.now()}`;
 
-      assignDriver(selectedOrder.id, driverId, dName, fleetId, fPlate, serviceType, vName);
+      await assignDriver(selectedOrder.id, driverId, dName, fleetId, fPlate, serviceType, vName);
       addToast(`DO ${selectedOrder.id} berhasil ditugaskan ke ${dName} / ${fPlate} (Vendor: ${vName}). Status berubah menjadi Picked Up.`, 'success');
       
       setSelectedOrder(null);

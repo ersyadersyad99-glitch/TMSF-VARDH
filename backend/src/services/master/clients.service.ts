@@ -4,6 +4,7 @@ import { eq, ilike, desc } from 'drizzle-orm';
 import { z } from 'zod';
 
 export const clientSchema = z.object({
+  id:          z.string().optional(),
   name:        z.string().min(1, 'Name is required'),
   contact:     z.string().optional(),
   address:     z.string().optional(),

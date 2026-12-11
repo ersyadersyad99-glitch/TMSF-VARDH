@@ -14,7 +14,7 @@ export default function MasterClients() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (isSubmitting) return;
 
     if (!form.name.trim()) {
@@ -31,7 +31,7 @@ export default function MasterClients() {
         address: form.address.trim() || '—',
         bankAccount: form.bankAccount.trim() || '—',
       };
-      addClient(newClient);
+      await addClient(newClient);
       setForm({ name: '', contact: '', address: '', bankAccount: '' });
       setShowForm(false);
       addToast(`Klien "${newClient.name}" berhasil ditambahkan ke database!`, 'success');

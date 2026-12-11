@@ -4,6 +4,7 @@ import { eq, ilike, desc } from 'drizzle-orm';
 import { z } from 'zod';
 
 export const driverSchema = z.object({
+  id:      z.string().optional(),
   name:    z.string().min(1),
   phone:   z.string().optional(),
   license: z.string().optional(),

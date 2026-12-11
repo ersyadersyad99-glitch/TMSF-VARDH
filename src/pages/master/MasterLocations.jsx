@@ -7,6 +7,7 @@ import {
 import GpsMap from '../../components/GpsMap';
 import { gpsApi } from '../../services/gpsApi';
 import { useToastStore, useOrderStore } from '../../store';
+import { getActiveTenantId } from '../../config/tenants';
 
 const DEFAULT_LOCATIONS = {
   provinces: ['DKI Jakarta', 'Jawa Barat', 'Jawa Tengah', 'Jawa Timur', 'Banten'],
@@ -33,10 +34,12 @@ export default function MasterLocations() {
   const { addToast } = useToastStore();
   const { orders = [] } = useOrderStore();
 
-  // Master Lokasi State with Persistence & safe recovery
+  const locStorageKey = `${getActiveTenantId()}_vardh_locations_data`;
+
+  // Master Lokasi State with Tenant-Scoped Persistence & safe recovery
   const [locations, setLocations] = useState(() => {
     try {
-      const saved = localStorage.getItem('vardh_locations_data');
+      const saved = localStorage.getItem(locStorageKey) || localStorage.getItem('vardh_locations_data');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed?.provinces) && parsed.provinces.length > 0) {
@@ -99,6 +102,7 @@ export default function MasterLocations() {
 
   const handleResetLocations = () => {
     try {
+      localStorage.removeItem(locStorageKey);
       localStorage.removeItem('vardh_locations_data');
     } catch (e) {}
     setLocations(DEFAULT_LOCATIONS);
@@ -125,16 +129,18 @@ export default function MasterLocations() {
   };
 
   useEffect(() => {
+    fetchTrackingLinks();
+  }, [linkStatusFilter]);
+
+  useEffect(() => {
     if (activeTab === 'tracking') {
       fetchGpsVehicles();
       const timer = setInterval(() => {
         fetchGpsVehicles();
       }, 20000);
       return () => clearInterval(timer);
-    } else if (activeTab === 'vendor-links') {
-      fetchTrackingLinks();
     }
-  }, [activeTab, linkStatusFilter]);
+  }, [activeTab]);
 
   const handleToggleSimulator = async () => {
     const res = await gpsApi.toggleSimulator();
@@ -178,7 +184,7 @@ export default function MasterLocations() {
       };
 
       try {
-        localStorage.setItem('vardh_locations_data', JSON.stringify(updated));
+        localStorage.setItem(locStorageKey, JSON.stringify(updated));
       } catch (err) {}
 
       return updated;
@@ -202,7 +208,7 @@ export default function MasterLocations() {
         },
       };
       try {
-        localStorage.setItem('vardh_locations_data', JSON.stringify(updated));
+        localStorage.setItem(locStorageKey, JSON.stringify(updated));
       } catch (err) {}
       return updated;
     });

@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Phone, Mail, MapPin, Search, X, CheckCircle, Trash2, AlertTriangle } from 'lucide-react';
-import { useVendorStore, useToastStore } from '../../store';
+import { useVendorStore, useFleetStore, useToastStore } from '../../store';
 import { useTenant } from '../../context/TenantContext';
 
 export default function MasterFleet() {
   const { vendors, addVendor, deleteVendor, fetchFromApi } = useVendorStore();
+  const { fetchFromApi: fetchFleetFromApi } = useFleetStore();
   const { addToast } = useToastStore();
   const { branding } = useTenant();
 
   useEffect(() => {
     fetchFromApi();
+    fetchFleetFromApi();
   }, []);
 
   const [search, setSearch] = useState('');
@@ -35,7 +37,7 @@ export default function MasterFleet() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
@@ -56,7 +58,7 @@ export default function MasterFleet() {
         bankAccount: form.bankAccount.trim(),
         status: 'active',
       };
-      addVendor(newVendor);
+      await addVendor(newVendor);
       addToast(`Vendor Armada "${newVendor.name}" (Rek: ${newVendor.bankAccount}) berhasil ditambahkan!`, 'success');
       setShowModal(false);
       setForm({ name: '', pic: '', phone: '', email: '', city: '', bankAccount: '', status: 'active' });
@@ -65,8 +67,8 @@ export default function MasterFleet() {
     }
   };
 
-  const handleDeleteVendor = (vendor) => {
-    deleteVendor(vendor.id);
+  const handleDeleteVendor = async (vendor) => {
+    await deleteVendor(vendor.id);
     addToast(`Vendor Armada "${vendor.name}" berhasil dihapus dari database!`, 'info');
     setVendorToDelete(null);
   };

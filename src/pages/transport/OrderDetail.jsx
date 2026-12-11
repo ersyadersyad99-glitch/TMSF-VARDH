@@ -4,7 +4,7 @@ import {
   Upload, CheckCircle, Clock, AlertTriangle, FileText, X, Printer, Download,
   ExternalLink, Copy, Check, Navigation, Plus
 } from 'lucide-react';
-import { useOrderStore, useInvoiceStore, useToastStore } from '../../store';
+import { useOrderStore, useInvoiceStore, useToastStore, useSyncStore } from '../../store';
 import { useTenant } from '../../context/TenantContext';
 import { apiSync, getUploadUrl } from '../../services/api';
 import { gpsApi } from '../../services/gpsApi';
@@ -637,6 +637,7 @@ export default function OrderDetail() {
   const { orders, updateDropPOD, closeOrder, markDPPaid, updateShipmentStatus } = useOrderStore();
   const { invoices, markPaid, addInvoice } = useInvoiceStore();
   const { addToast } = useToastStore();
+  const { isSyncing, hasSyncedOnce } = useSyncStore();
   const [confirmClose, setConfirmClose] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [showSPHModal, setShowSPHModal] = useState(false);
@@ -646,19 +647,12 @@ export default function OrderDetail() {
   const [podDateInput, setPodDateInput] = useState(new Date().toISOString().split('T')[0]);
   const [pendingStatus, setPendingStatus] = useState(null);
 
-  const order = orders.find(o => o.id === targetId || o.id === id || encodeURIComponent(o.id) === targetId || o.soNumber === targetId);
-  if (!order) return (
-    <div className="empty-state">
-      <div className="empty-state-icon">🔍</div>
-      <div className="empty-state-title">Order tidak ditemukan</div>
-      <button className="btn btn-secondary" onClick={() => navigate(-1)}>Kembali</button>
-    </div>
-  );
-
-  // Vendor Tracking Link State for this DO
+  // Vendor Tracking Link State for this DO (MUST stay above early return to satisfy Rules of Hooks)
   const [vendorLink, setVendorLink] = useState(null);
   const [loadingVendorLink, setLoadingVendorLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const order = orders.find(o => o.id === targetId || o.id === id || encodeURIComponent(o.id) === targetId || o.soNumber === targetId);
 
   useEffect(() => {
     let isMounted = true;
@@ -684,8 +678,27 @@ export default function OrderDetail() {
     return () => { isMounted = false; };
   }, [order?.id, order?.soNumber]);
 
-  const dpInvoice = invoices.find(inv => inv.orderId === id && inv.type === 'dp');
-  const finalInvoice = invoices.find(inv => inv.orderId === id && (inv.type === 'pelunasan' || inv.type === 'top_full'));
+  if (!order) {
+    if (isSyncing || !hasSyncedOnce) {
+      return (
+        <div className="empty-state">
+          <div className="login-spinner" style={{ width: 28, height: 28, margin: '0 auto 12px', borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }} />
+          <div className="empty-state-title">Memuat detail Delivery Order...</div>
+        </div>
+      );
+    }
+    return (
+      <div className="empty-state">
+        <div className="empty-state-icon">🔍</div>
+        <div className="empty-state-title">Order tidak ditemukan</div>
+        <button className="btn btn-secondary" onClick={() => navigate(-1)}>Kembali</button>
+      </div>
+    );
+  }
+
+  const orderId = order.id;
+  const dpInvoice = invoices.find(inv => inv.orderId === orderId && inv.type === 'dp');
+  const finalInvoice = invoices.find(inv => inv.orderId === orderId && (inv.type === 'pelunasan' || inv.type === 'top_full'));
   const { done, total, pct } = getDropProgress(order.drops);
 
   const isTop = order.paymentType && order.paymentType.startsWith('TOP');
@@ -703,65 +716,64 @@ export default function OrderDetail() {
 
   const handleUpload = async (dropId, fileOrName, podDate = null) => {
     if (!fileOrName) {
-      updateDropPOD(id, dropId, null, null, true);
-      await apiSync.removePODFile(id, dropId);
+      await updateDropPOD(orderId, dropId, null, null, true);
+      await apiSync.removePODFile(orderId, dropId);
       addToast(`POD Drop dibatalkan. Silakan upload ulang file Surat Jalan.`, 'info');
       return;
     }
 
     if (typeof fileOrName === 'object' && fileOrName instanceof File) {
       addToast(`Mengupload file ${fileOrName.name}...`, 'info');
-      const savedFilename = await apiSync.uploadPODFile(id, dropId, fileOrName, podDate);
-      updateDropPOD(id, dropId, savedFilename || fileOrName.name, podDate);
+      const savedFilename = await apiSync.uploadPODFile(orderId, dropId, fileOrName, podDate);
+      await updateDropPOD(orderId, dropId, savedFilename || fileOrName.name, podDate);
       const dateStr = podDate ? ` | Tgl POD: ${new Date(podDate + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}` : '';
       addToast(`POD Drop (${fileOrName.name}) berhasil diupload!${dateStr}`, 'success');
     } else {
-      updateDropPOD(id, dropId, fileOrName, podDate);
+      await updateDropPOD(orderId, dropId, fileOrName, podDate);
       addToast(`POD Drop berhasil diupload!`, 'success');
     }
   };
 
   // Standalone: update only the pod date for an already-uploaded drop (via ✏️ Edit button)
   const handleUpdateDropPodDate = async (dropId, podDate) => {
-    updateDropPOD(id, dropId, null, podDate); // null filename preserves existing file
-    await apiSync.updateDropPodDate(id, dropId, podDate);
+    await updateDropPOD(orderId, dropId, null, podDate); // null filename preserves existing file
     addToast(`Tanggal POD diperbarui: ${new Date(podDate + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}`, 'success');
   };
 
 
   // Update shipment tracking status (Picked Up → In Transit → En Route → Delivered)
   // When user selects 'delivered', show Tanggal POD modal first
-  const handleUpdateShipmentStatus = (newStatus) => {
+  const handleUpdateShipmentStatus = async (newStatus) => {
     if (newStatus === 'delivered') {
       setPendingStatus(newStatus);
       setPodDateInput(new Date().toISOString().split('T')[0]);
       setShowPODDateModal(true);
       return;
     }
-    updateShipmentStatus(id, newStatus);
+    await updateShipmentStatus(orderId, newStatus);
     const labels = { picked_up: 'Picked Up', in_transit: 'In Transit', en_route: 'En Route to Destination', delivered: 'Delivered' };
     addToast(`Status pengiriman diperbarui: ${labels[newStatus]}`, 'success');
   };
 
-  const handleConfirmDelivered = () => {
+  const handleConfirmDelivered = async () => {
     if (!podDateInput) {
       addToast('Tanggal POD wajib diisi!', 'error');
       return;
     }
-    updateShipmentStatus(id, 'delivered', podDateInput);
+    await updateShipmentStatus(orderId, 'delivered', podDateInput);
     addToast(`Status diperbarui: Delivered | Tanggal POD: ${podDateInput}`, 'success');
     setShowPODDateModal(false);
     setPendingStatus(null);
   };
 
   // For TOP orders: generate invoice after Delivered + all POD uploaded
-  const handleGenerateTopInvoice = () => {
+  const handleGenerateTopInvoice = async () => {
     const topDays = order.topDays || 30;
     const deliveredDate = new Date().toISOString().split('T')[0];
     const dueDate = new Date(Date.now() + topDays * 86400000).toISOString().split('T')[0];
-    addInvoice({
-      id: `INV-TOP-${id}`,
-      orderId: id,
+    await addInvoice({
+      id: `INV-TOP-${orderId}`,
+      orderId: orderId,
       clientName: order.clientName,
       type: 'top_full',
       amount: order.totalValue,
@@ -775,12 +787,12 @@ export default function OrderDetail() {
   };
 
   // For 70:30: close order and issue 30% final invoice
-  const handleClose = () => {
-    closeOrder(id);
+  const handleClose = async () => {
+    await closeOrder(orderId);
     if (!isTop) {
-      addInvoice({
-        id: `INV-LNS-${id}`,
-        orderId: id,
+      await addInvoice({
+        id: `INV-LNS-${orderId}`,
+        orderId: orderId,
         clientName: order.clientName,
         type: 'pelunasan',
         amount: order.finalAmount,
@@ -788,16 +800,16 @@ export default function OrderDetail() {
         dueDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
         status: 'unpaid',
       });
-      addToast(`Order ${id} selesai! Invoice Pelunasan 30% diterbitkan.`, 'success');
+      addToast(`Order ${orderId} selesai! Invoice Pelunasan 30% diterbitkan.`, 'success');
     } else {
-      addToast(`Order ${id} ditutup.`, 'success');
+      addToast(`Order ${orderId} ditutup.`, 'success');
     }
     setConfirmClose(false);
   };
 
-  const handleMarkDPPaid = () => {
-    if (dpInvoice) markPaid(dpInvoice.id);
-    markDPPaid(id);
+  const handleMarkDPPaid = async () => {
+    if (dpInvoice) await markPaid(dpInvoice.id);
+    await markDPPaid(orderId);
     addToast('DP lunas! Order siap ditugaskan.', 'success');
   };
 

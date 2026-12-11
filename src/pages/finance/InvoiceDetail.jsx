@@ -1,7 +1,7 @@
 import React from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { FileText, CheckCircle, Printer } from 'lucide-react';
-import { useInvoiceStore, useOrderStore, useClientStore, useToastStore } from '../../store';
+import { useInvoiceStore, useOrderStore, useClientStore, useToastStore, useSyncStore } from '../../store';
 import { useTenant } from '../../context/TenantContext';
 import {
   formatRupiah, formatDate, formatDateShort, terbilang,
@@ -25,9 +25,18 @@ export default function InvoiceDetail() {
   const { clients } = useClientStore();
   const { addToast } = useToastStore();
   const { branding } = useTenant();
+  const { isSyncing, hasSyncedOnce } = useSyncStore();
 
   const rawInvoice = invoices.find(i => i.id === targetId || i.id === id || encodeURIComponent(i.id) === targetId || i.orderId === targetId || (i.invoice && (i.invoice.id === targetId || i.invoice.id === id)));
   if (!rawInvoice) {
+    if (isSyncing || !hasSyncedOnce) {
+      return (
+        <div className="empty-state">
+          <div className="login-spinner" style={{ width: 28, height: 28, margin: '0 auto 12px', borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }} />
+          <div className="empty-state-title">Memuat detail Invoice...</div>
+        </div>
+      );
+    }
     return (
       <div className="empty-state">
         <div className="empty-state-icon">🔍</div>

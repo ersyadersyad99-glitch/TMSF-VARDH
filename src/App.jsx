@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore, syncAllStoresFromDatabase } from './store';
-import { TenantProvider } from './context/TenantContext';
+import { TenantProvider, useTenant } from './context/TenantContext';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Toast from './components/Toast';
@@ -50,9 +50,15 @@ function RequireAuth({ children }) {
 
 // App shell wrapping authenticated pages
 function AppShell({ children }) {
+  const location = useLocation();
+  const { isAuthenticated, user } = useAuthStore();
+  const { tenantId } = useTenant();
+
   React.useEffect(() => {
-    syncAllStoresFromDatabase();
-  }, []);
+    if (isAuthenticated) {
+      syncAllStoresFromDatabase();
+    }
+  }, [isAuthenticated, user?.id, tenantId, location.pathname]);
 
   return (
     <div className="app-layout">

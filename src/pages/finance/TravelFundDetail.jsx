@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Plus, Receipt, Tag, FileText, Upload, CheckCircle, ExternalLink } from 'lucide-react';
-import { useTravelFundStore, useToastStore } from '../../store';
+import { useTravelFundStore, useToastStore, useSyncStore } from '../../store';
 import { apiSync, getUploadUrl } from '../../services/api';
 import { formatRupiah, formatDate } from '../../utils/helpers';
 
@@ -21,6 +21,7 @@ export default function TravelFundDetail() {
   const navigate = useNavigate();
   const { funds, addRealization, finalizeRealization, disburse } = useTravelFundStore();
   const { addToast } = useToastStore();
+  const { isSyncing, hasSyncedOnce } = useSyncStore();
 
   const [newItem, setNewItem] = useState({
     category: 'Bongkaran',
@@ -46,13 +47,23 @@ export default function TravelFundDetail() {
           })
     : null;
 
-  if (!fund) return (
-    <div className="empty-state">
-      <div className="empty-state-icon">🔍</div>
-      <div className="empty-state-title">Biaya Operasional tidak ditemukan</div>
-      <button className="btn btn-secondary" onClick={() => navigate(-1)}>Kembali</button>
-    </div>
-  );
+  if (!fund) {
+    if (isSyncing || !hasSyncedOnce) {
+      return (
+        <div className="empty-state">
+          <div className="login-spinner" style={{ width: 28, height: 28, margin: '0 auto 12px', borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }} />
+          <div className="empty-state-title">Memuat detail Biaya Operasional...</div>
+        </div>
+      );
+    }
+    return (
+      <div className="empty-state">
+        <div className="empty-state-icon">🔍</div>
+        <div className="empty-state-title">Biaya Operasional tidak ditemukan</div>
+        <button className="btn btn-secondary" onClick={() => navigate(-1)}>Kembali</button>
+      </div>
+    );
+  }
 
   const realizations = fund.realizations || fund.items || [];
   const balance = fund.disbursedAmount - fund.totalRealized;
@@ -87,15 +98,17 @@ export default function TravelFundDetail() {
     const descText = newItem.desc.trim() || `Pengeluaran ${newItem.category}`;
     let savedFileName = newItem.fileName || null;
 
+    let uploadedByEndpoint = false;
     if (newItem.file) {
       addToast(`Mengupload kwitansi ${newItem.fileName}...`, 'info');
       const res = await apiSync.addTravelFundItem(id, newItem.category, descText, amt, newItem.file);
-      if (res && res.receiptFile) {
-        savedFileName = res.receiptFile;
+      if (res) {
+        uploadedByEndpoint = true;
+        if (res.receiptFile) savedFileName = res.receiptFile;
       }
     }
 
-    addRealization(id, {
+    await addRealization(id, {
       id: `r-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       category: newItem.category,
       desc: descText,
@@ -104,7 +117,7 @@ export default function TravelFundDetail() {
       receipt: Boolean(savedFileName || newItem.file),
       hasReceipt: Boolean(savedFileName || newItem.file),
       receiptFile: savedFileName,
-    });
+    }, { skipApi: uploadedByEndpoint });
 
     addToast(`Item realisasi "${newItem.category}" (${formatRupiah(amt)}) berhasil ditambahkan!`, 'success');
     

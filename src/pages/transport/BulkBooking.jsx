@@ -1,11 +1,11 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import {
   Upload, Download, FileSpreadsheet, CheckCircle, XCircle,
   AlertTriangle, ChevronRight, Loader2, RotateCcw, FileDown,
   Users, MapPin, CreditCard, Package
 } from 'lucide-react';
-import { useClientStore, useVendorStore, useFleetStore } from '../../store/index.js';
+import { useClientStore, useVendorStore, useFleetStore, syncAllStoresFromDatabase } from '../../store/index.js';
 import { getActiveTenantId } from '../../config/tenants';
 import { API_BASE_URL } from '../../services/api';
 
@@ -59,9 +59,15 @@ export default function BulkBooking() {
   const [importResult, setImportResult]     = useState(null); // from ?mode=import
   const [error, setError]         = useState('');
   const fileInputRef = useRef(null);
-  const { clients } = useClientStore();
-  const { vendors } = useVendorStore();
-  const { fleet, drivers } = useFleetStore();
+  const { clients, fetchFromApi: fetchClients } = useClientStore();
+  const { vendors, fetchFromApi: fetchVendors } = useVendorStore();
+  const { fleet, drivers, fetchFromApi: fetchFleet } = useFleetStore();
+
+  useEffect(() => {
+    fetchClients();
+    fetchVendors();
+    fetchFleet();
+  }, []);
 
   // ── Download template ────────────────────────────────────────────────────
   function handleDownloadTemplate() {
@@ -240,8 +246,8 @@ export default function BulkBooking() {
       setImportResult(data);
       setStep(4);
 
-      // Auto-refresh order store
-      window.dispatchEvent(new CustomEvent('tms_state_updated'));
+      // Auto-refresh all stores immediately
+      await syncAllStoresFromDatabase();
     } catch (err) {
       setError(err.message || 'Terjadi kesalahan saat import');
     } finally {

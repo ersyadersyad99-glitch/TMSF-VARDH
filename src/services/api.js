@@ -35,13 +35,13 @@ const notifyStateUpdated = () => {
 };
 
 export const apiSync = {
-  // ─── GET Fetchers ────────────────────────────────────────────────
+  // ─── GET Fetchers (return null on error so stores never wipe valid data to []) ──
   fetchOrders: async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/orders`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (orders):', e); }
-    return [];
+    return null;
   },
 
   fetchInvoices: async () => {
@@ -49,7 +49,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/invoices`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (invoices):', e); }
-    return [];
+    return null;
   },
 
   fetchTravelFunds: async () => {
@@ -57,7 +57,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/travel-funds`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (travel-funds):', e); }
-    return [];
+    return null;
   },
 
   fetchClients: async () => {
@@ -65,7 +65,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/master/clients`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (clients):', e); }
-    return [];
+    return null;
   },
 
   fetchVendors: async () => {
@@ -73,7 +73,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/master/vendors`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (vendors):', e); }
-    return [];
+    return null;
   },
 
   fetchFleet: async () => {
@@ -81,7 +81,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/master/fleet`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (fleet):', e); }
-    return [];
+    return null;
   },
 
   fetchDrivers: async () => {
@@ -89,7 +89,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/master/drivers`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (drivers):', e); }
-    return [];
+    return null;
   },
 
   fetchUsers: async () => {
@@ -97,7 +97,7 @@ export const apiSync = {
       const res = await fetch(`${API_BASE_URL}/users`, { headers: { ...getHeaders() }, credentials: 'include' });
       if (res.ok) return await res.json();
     } catch (e) { console.warn('API fetch warning (users):', e); }
-    return [];
+    return null;
   },
 
   // ─── POST / PUT Savers ───────────────────────────────────────────
@@ -162,6 +162,18 @@ export const apiSync = {
       });
       if (res.ok) { notifyStateUpdated(); return await res.json(); }
     } catch (e) { console.warn('API sync warning (clients):', e); }
+    return null;
+  },
+
+  deleteClient: async (id) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/master/clients/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { ...getHeaders() },
+        credentials: 'include',
+      });
+      if (res.ok) { notifyStateUpdated(); return await res.json(); }
+    } catch (e) { console.warn('API sync warning (delete client):', e); }
     return null;
   },
 

@@ -60,7 +60,7 @@ function CreateOperationalModal({ onClose }) {
     setCategoryAmounts(prev => ({ ...prev, [key]: val }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!orderIdInput) {
       addToast('Harap isi No. Delivery Order (DO)!', 'warning');
@@ -100,7 +100,7 @@ function CreateOperationalModal({ onClose }) {
       balance: 0,
     };
 
-    addFund(newFund);
+    await addFund(newFund);
     addToast(`Pengajuan Biaya Operasional ${newFundId} (${formatRupiah(totalPengeluaran)}) berhasil dibuat!`, 'success');
     onClose();
   };

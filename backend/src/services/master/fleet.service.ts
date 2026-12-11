@@ -4,9 +4,11 @@ import { eq, ilike, desc } from 'drizzle-orm';
 import { z } from 'zod';
 
 export const fleetSchema = z.object({
+  id:       z.string().optional(),
   plate:    z.string().min(1),
   type:     z.string().optional(),
   capacity: z.string().optional(),
+  vendor:   z.string().optional(),
   status:   z.enum(['available', 'on_trip', 'maintenance']).optional().default('available'),
 });
 
